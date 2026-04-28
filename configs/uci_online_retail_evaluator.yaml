@@ -1,0 +1,68 @@
+dataset_name: uci_online_retail
+
+tables:
+  parent:
+    name: customers
+    primary_key: CustomerID
+    modeled_columns:
+      - recency_days
+      - n_purchases
+      - total_revenue
+      - tenure_days
+    derived_columns:
+      - avg_basket_revenue
+      - avg_basket_size
+      - total_quantity
+    integer_columns:
+      - n_purchases
+      - recency_days
+      - tenure_days
+    categorical_columns:
+      - Country
+    datetime_columns:
+    - first_purchase_date
+    - last_purchase_date
+
+  child:
+    name: purchases
+    primary_key: InvoiceNo
+    foreign_key: CustomerID
+    modeled_columns:
+      - n_items
+      - total_quantity
+      - total_revenue
+      - avg_unit_price
+    derived_columns: []
+    integer_columns:
+      - n_items
+      - total_quantity    
+    categorical_columns:
+    - Country
+    datetime_columns:
+      - InvoiceDate
+
+tail_pairs:
+  parent:
+    - [total_revenue, n_purchases]
+    - [recency_days, n_purchases]
+    - [recency_days, total_revenue]
+    - [n_purchases, tenure_days]
+  child:
+
+    - [total_revenue, total_quantity]
+    - [total_quantity, avg_unit_price]
+    - [total_revenue, avg_unit_price]
+    - [total_revenue, n_items]
+    - [n_items, total_quantity]
+
+aggregate_consistency:
+  columns:
+    - total_revenue
+    - total_quantity
+  aggregation: sum
+
+plots:
+  heavy_tail_log_y:
+    - total_revenue
+    - total_quantity
+    - avg_unit_price

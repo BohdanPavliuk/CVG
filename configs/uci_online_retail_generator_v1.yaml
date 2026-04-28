@@ -1,0 +1,112 @@
+dataset_name: uci_online_retail
+
+tables:
+  parent:
+    name: customers
+    primary_key: CustomerID
+    clustering_features:
+      - recency_days
+      - n_purchases
+      - total_revenue
+      - tenure_days
+    modeled_columns:
+      - recency_days
+      - n_purchases
+      - total_revenue
+      - tenure_days
+      - total_quantity
+      - avg_basket_size
+      - avg_basket_revenue
+      - first_purchase_date
+      - last_purchase_date
+      - Country
+    log_transform_columns:
+      - n_purchases
+      - total_revenue
+      - tenure_days
+      - total_quantity
+      - avg_basket_size
+      - avg_basket_revenue
+    integer_columns:
+      - n_purchases
+      - total_quantity
+      - Country
+    categorical_columns:
+      - column: Country
+        encoding: frequency_rank
+    datetime_columns:
+      - column: first_purchase_date
+        output_name: first_purchase_date
+      - column: last_purchase_date
+        output_name: last_purchase_date
+    constraints:
+      n_purchases:        {min: 1,    round_to_int: true}
+      tenure_days:        {min: 0,    round_to_int: true}
+      recency_days:       {min: 0,    round_to_int: true}
+      total_revenue:      {min: 0.01}
+      total_quantity:     {min: 1,    round_to_int: true}
+      avg_basket_size:    {min: 1.0}
+      avg_basket_revenue: {min: 0.01}
+    row_count_column: n_purchases
+    output_columns:
+      - CustomerID
+      - Country
+      - n_purchases
+      - total_revenue
+      - total_quantity
+      - avg_basket_revenue
+      - avg_basket_size
+      - first_purchase_date
+      - last_purchase_date
+      - tenure_days
+      - recency_days
+
+  child:
+    name: purchases
+    primary_key: InvoiceNo
+    foreign_key: CustomerID
+    modeled_columns:
+      - n_items
+      - total_quantity
+      - total_revenue
+      - avg_unit_price
+      - InvoiceDate
+      - Country
+    log_transform_columns:
+      - total_quantity
+      - total_revenue
+      - avg_unit_price
+    integer_columns:
+      - n_items
+      - total_quantity
+      - Country
+    categorical_columns:
+      - column: Country
+        encoding: frequency_rank
+    datetime_columns:
+      - column: InvoiceDate
+        output_name: InvoiceDate
+    constraints:
+      n_items:        {min: 1,    round_to_int: true}
+      total_quantity: {min: 1,    round_to_int: true}
+      total_revenue:  {min: 0.01}
+      avg_unit_price: {min: 0.01}
+    primary_key_format: "S{i:07d}"
+    output_columns:
+      - CustomerID
+      - InvoiceNo
+      - InvoiceDate
+      - n_items
+      - total_quantity
+      - total_revenue
+      - avg_unit_price
+      - Country
+
+clustering:
+  k_range: [3, 12]
+  min_cluster_rows: 50
+  silhouette_sample_size: 10000
+
+vine:
+  families: [gaussian, bb1]
+  selection_criterion: mbicv

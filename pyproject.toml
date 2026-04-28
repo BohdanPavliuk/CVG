@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/generator_v1", "src/evaluator"]
+
+[project]
+name = "cvg"
+version = "0.1.0"
+description = "Two-table vine-copula synthetic data generator and evaluator."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "joblib",
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "pyvinecopulib",
+    "pyyaml",
+    "rich",
+    "scikit-learn",
+    "scipy",
+    "sdv",
+    "ucimlrepo>=0.0.7",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel",
+    "notebook",
+]
+
+[tool.ruff]
+line-length = 120
+lint.extend-select = ["E", "W", "I", "N", "D", "T20", "ANN"]
+lint.ignore = ["D1", "D401"]

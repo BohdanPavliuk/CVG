@@ -1,0 +1,116 @@
+dataset_name: rossmann_store_sales
+
+tables:
+  parent:
+    name: stores
+    primary_key: Store
+    clustering_features:
+      - total_customers
+      - avg_daily_customers
+      - n_open_days
+    # NOTE: recency_days and tenure_days are computed by prepare_data_rossmann.py
+    # and live in stores.csv but are NOT modelled here. In the SyntheRela
+    # 2014-07-31..2014-09-30 window every kept store is open from the first
+    # to the last day, so recency_days is constant (=0) and tenure_days is
+    # ~constant (99.8% at 61). Modelling a constant column makes the vine's
+    # PIT step degenerate and breaks the L2 Spearman/Frobenius computation
+    # downstream. UCI's wider activity window keeps both columns informative.
+    modeled_columns:
+      - CompetitionDistance
+      - n_open_days
+      - total_customers
+      - avg_daily_customers
+      - total_promo_days
+      - first_active_date
+      - last_active_date
+      - StoreType
+      - Assortment
+      - Promo2
+    log_transform_columns:
+      - CompetitionDistance
+      - total_customers
+      - avg_daily_customers
+    integer_columns:
+      - n_open_days
+      - total_promo_days
+      - StoreType
+      - Assortment
+      - Promo2
+    constraints:
+      CompetitionDistance: {min: 0.0}
+      n_open_days:         {min: 1.0,  round_to_int: true}
+      total_customers:     {min: 0.0}
+      avg_daily_customers: {min: 0.0}
+      total_promo_days:    {min: 0.0,  round_to_int: true}
+    row_count_column: n_open_days
+    categorical_columns:
+      - {column: StoreType,  encoding: frequency_rank}
+      - {column: Assortment, encoding: frequency_rank}
+      - {column: Promo2,     encoding: frequency_rank}
+    datetime_columns:
+      - {column: first_active_date, output_name: first_active_date}
+      - {column: last_active_date,  output_name: last_active_date}
+    output_columns:
+      - Store
+      - StoreType
+      - Assortment
+      - CompetitionDistance
+      - Promo2
+      - n_open_days
+      - total_customers
+      - avg_daily_customers
+      - total_promo_days
+      - first_active_date
+      - last_active_date
+
+  child:
+    name: sales
+    primary_key: Store_Date
+    foreign_key: Store
+    modeled_columns:
+      - Customers
+      - DayOfWeek
+      - Promo
+      - SchoolHoliday
+      - Date
+    log_transform_columns:
+      - Customers
+    integer_columns:
+      - Customers
+      - DayOfWeek
+      - Promo
+      - SchoolHoliday
+    constraints:
+      Customers:     {min: 1.0, round_to_int: true}
+      DayOfWeek:     {min: 1.0, round_to_int: true}
+      Promo:         {min: 0.0, round_to_int: true}
+      SchoolHoliday: {min: 0.0, round_to_int: true}
+    categorical_columns:
+      - {column: DayOfWeek,     encoding: frequency_rank}
+      - {column: Promo,         encoding: frequency_rank}
+      - {column: SchoolHoliday, encoding: frequency_rank}
+    datetime_columns:
+      - {column: Date, output_name: Date}
+    primary_key_format: "S{i:07d}"
+    output_columns:
+      - Store
+      - Store_Date
+      - Date
+      - DayOfWeek
+      - Customers
+      - Promo
+      - SchoolHoliday
+
+# k_range upper bound is 5 (not 12 like UCI) for two reasons:
+#   (a) only ~934 parent rows means k=6 risks tiny clusters;
+#   (b) StoreType=b (17 stores) and Assortment=b (9 stores) already create
+#       natural sub-populations that absorb part of the clustering budget.
+# Lower this to [2, 4] if the clustering step complains about empty clusters.
+clustering:
+  k_range: [2, 5]
+  min_cluster_rows: 30
+  silhouette_sample_size: null
+
+vine:
+  families: [gaussian, bb1]
+  selection_criterion: mbicv

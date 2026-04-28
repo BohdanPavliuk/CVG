@@ -1,0 +1,90 @@
+dataset_name: rossmann_store_sales
+
+tables:
+  parent:
+    name: stores
+    primary_key: Store
+    # NOTE: recency_days and tenure_days are present in stores.csv (the prep
+    # script computes them for symmetry with UCI) but NOT modelled here. In
+    # the SyntheRela 2014-07-31..2014-09-30 window almost every store is
+    # open from the first to the last day, so recency_days has 1 unique
+    # value (= 0) and tenure_days has ~3 unique values with 99.8% at 61.
+    # Including either as a modelled column makes the Spearman correlation
+    # matrix degenerate (constant columns produce NaN rows), which
+    # contaminates the L2 Frobenius statistic. UCI's wider activity window
+    # makes both columns informative there; on this Rossmann cut they are
+    # effectively constants and have to be dropped.
+    modeled_columns:
+      - CompetitionDistance
+      - n_open_days
+      - total_customers
+      - avg_daily_customers
+      - total_promo_days
+    # Derived columns: v1 derives these from atoms (sum/mean over child rows);
+    # HMA must learn them distributionally. Mirrors UCI's modeled-vs-derived
+    # split in the L1 table layout.
+    derived_columns:
+      - total_customers
+      - avg_daily_customers
+      - n_open_days
+      - total_promo_days
+    integer_columns:
+      - n_open_days
+      - total_promo_days
+      - Promo2
+    categorical_columns:
+      - StoreType
+      - Assortment
+      - Promo2
+    datetime_columns:
+      - first_active_date
+      - last_active_date
+
+  child:
+    name: sales
+    primary_key: Store_Date
+    foreign_key: Store
+    modeled_columns:
+      - Customers
+      - DayOfWeek
+      - Promo
+      - SchoolHoliday
+    derived_columns: []
+    integer_columns:
+      - DayOfWeek
+      - Customers
+      - Promo
+      - SchoolHoliday
+    # DayOfWeek is treated categorical: day-of-week is cyclic, not ordinal.
+    categorical_columns:
+      - DayOfWeek
+      - Promo
+      - SchoolHoliday
+    datetime_columns:
+      - Date
+
+# Rossmann's child columns are not heavy-tailed enough on continuous-continuous
+# pairs to support tail-dependence estimation. Promo / SchoolHoliday are
+# binary (no upper tail), total_promo_days and
+# n_open_days have very low variance in the two-month window, and the only
+# real continuous pair (total_customers x avg_daily_customers) is mechanically
+# near-perfectly correlated by construction. So tail_pairs is empty here.
+tail_pairs:
+  parent: []
+  child: []
+
+# UCI: parent/child share `total_revenue` and `total_quantity` column names so
+# the same-named-on-both-sides aggregate-consistency check applies. Rossmann's
+# analog is parent.total_customers == sum(child.Customers), but the names
+# differ across tables and `src/evaluator/relational.py` strictly requires
+# matching names. We therefore disable the aggregate-consistency check and
+# rely on the cardinality KS metric for L3 on Rossmann.
+aggregate_consistency:
+  columns: []
+  aggregation: sum
+
+plots:
+  heavy_tail_log_y:
+    - Customers
+    - total_customers
+    - CompetitionDistance
